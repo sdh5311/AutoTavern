@@ -279,14 +279,45 @@ def finish(db):
     return db
 
 
-def port_meta(path):
-    """meta.port of the card table at `path`, or None when the file is missing, unreadable as a
-    table, or was not written by the hs_bg port converter."""
+META_HEAD = '{"meta":'
+HEAD_BYTES = 64 * 1024
+
+
+def _line_port(line):
+    """meta.port of one meta line, "unreadable" when its meta object cannot be read but the line
+    mentions "port", else None."""
     try:
-        meta = json.loads(path.read_text(encoding="utf-8")).get("meta") or {}
-    except (OSError, ValueError, AttributeError):
+        meta, _ = json.JSONDecoder().raw_decode(line, len(META_HEAD))
+    except ValueError:
+        meta = None
+    if isinstance(meta, dict):
+        return meta.get("port")
+    return "unreadable" if '"port"' in line else None
+
+
+def port_meta(path):
+    """meta.port of the card table at `path`, judged from the meta lines (lines starting with
+    `{"meta":`) in its first 64 KiB, so a table that is not valid JSON as a whole is still guarded:
+    a merge conflict in the meta line puts `<<<<<<<` first and two meta lines after it, a partly
+    written file may stop inside the meta line. The first meta line with a `port` wins; a first
+    line that is no meta line but mentions "port" also counts ("unreadable"). None when the file is
+    missing or no meta line has a `port`."""
+    try:
+        with path.open("rb") as f:
+            head = f.read(HEAD_BYTES).decode("utf-8", "replace")
+    except OSError:
         return None
-    return meta.get("port") if isinstance(meta, dict) else None
+    lines = head.split("\n")
+    for raw in lines:
+        line = raw.lstrip("﻿ \t").rstrip("\r")
+        if line.startswith(META_HEAD):
+            port = _line_port(line)
+            if port is not None:
+                return port
+    first = lines[0]
+    if not first.lstrip("﻿ \t").startswith(META_HEAD) and '"port"' in first:
+        return "unreadable"
+    return None
 
 
 def main():
