@@ -447,7 +447,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     }
                     c.add_turn_data(me.side, me.card, 1);
                     let mut a = c.new_minion(me.side, cid("BG33_890t"));
-                    a.counter = card.0 as i32 + 1; // the taught spell
+                    a.counter = card.raw() as i32 + 1; // the taught spell
                     c.add_to_hand(me.side, Item::Minion(a));
                 }),
                 listens: ev::BOUGHT,

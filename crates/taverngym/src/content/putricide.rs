@@ -103,7 +103,7 @@ pub fn craft(c: &mut Ctx, side: Side) {
     let giver = c
         .src
         .filter(|s| crate::engine::hand_protected(*s))
-        .map_or(0, |s| i32::from(s.base().0) + 1);
+        .map_or(0, |s| s.base().raw() as i32 + 1);
     c.set_card_data(side, cid(STEP1), giver);
     let dragons = c.g.lobby_races.intersects(Races::DRAGON);
     let cands: Vec<CardId> = POOL1
@@ -118,7 +118,7 @@ pub fn craft(c: &mut Ctx, side: Side) {
 pub fn picked(c: &mut Ctx, side: Side, step1: bool, card: CardId) {
     let key = cid(CREATION);
     if step1 {
-        c.set_card_data(side, key, card.0 as i32);
+        c.set_card_data(side, key, card.raw() as i32);
         let reborn = c.new_minion(side, card).kw.has(Kw::REBORN);
         let cands: Vec<CardId> = POOL2
             .iter()
@@ -128,9 +128,9 @@ pub fn picked(c: &mut Ctx, side: Side, step1: bool, card: CardId) {
         offer(c, side, STEP2, cands);
         return;
     }
-    let base = CardId(c.card_data(side, key) as u16);
+    let base = CardId::from_raw(c.card_data(side, key) as u32);
     c.set_card_data(side, key, 0);
-    if base.0 == 0 {
+    if base.raw() == 0 {
         return;
     }
     let m = assemble(c, side, base, card);
@@ -138,7 +138,7 @@ pub fn picked(c: &mut Ctx, side: Side, step1: bool, card: CardId) {
     c.set_card_data(side, cid(STEP1), 0);
     let prev = c.src;
     if giver > 0 {
-        c.src = Some(CardId((giver - 1) as u16));
+        c.src = Some(CardId::from_raw((giver - 1) as u32));
     }
     c.add_to_hand(side, Item::Minion(m));
     c.src = prev;

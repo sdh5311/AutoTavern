@@ -101,7 +101,7 @@ fn maldraxxus_dagger(c: &mut Ctx, me: Me) {
         .iter()
         .map(|m| db().normal_of(m.card))
         .collect();
-    cands.sort_by_key(|x| x.0);
+    cands.sort_by_key(|x| x.raw());
     cands.dedup();
     discover_gifted(c, me.side, me.card, cands, false);
 }
@@ -764,6 +764,6 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
 fn factory_copy(c: &mut Ctx, me: Me) {
     let v = c.card_data(me.side, me.card);
     if v > 0 {
-        c.give_card(me.side, CardId(v as u16));
+        c.give_card(me.side, CardId::from_raw(v as u32));
     }
 }

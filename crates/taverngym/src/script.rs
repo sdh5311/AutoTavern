@@ -420,15 +420,15 @@ pub fn registry() -> &'static Registry {
             let c = d.id(id);
             let s = widen_targets(s, &d.get(c).text);
             let leaked: &'static Script = Box::leak(Box::new(s));
-            by_card[c.0 as usize] = Some(leaked);
+            by_card[c.idx()] = Some(leaked);
         }
         // Golden forms resolve to their normal form's script unless they have their own, so
         // that a lookup is a single index (this runs on every event dispatch).
         for c in d.iter() {
             if let Some(n) = c.normal
-                && by_card[c.cid.0 as usize].is_none()
+                && by_card[c.cid.idx()].is_none()
             {
-                by_card[c.cid.0 as usize] = by_card[n.0 as usize];
+                by_card[c.cid.idx()] = by_card[n.idx()];
             }
         }
         let listens: Vec<u32> = by_card.iter().map(|s| s.map_or(0, |s| s.listens)).collect();
@@ -449,7 +449,7 @@ pub fn registry() -> &'static Registry {
         let any_player_listens = d
             .iter()
             .filter(|c| c.kind != crate::cards::CardKind::Minion)
-            .fold(0, |a, c| a | listens[c.cid.0 as usize]);
+            .fold(0, |a, c| a | listens[c.cid.idx()]);
         Registry {
             by_card,
             listens,
@@ -476,7 +476,7 @@ pub fn implemented(c: CardId) -> bool {
     static CACHE: OnceLock<Vec<bool>> = OnceLock::new();
     let cache = CACHE.get_or_init(|| {
         (0..db().len())
-            .map(|i| implemented_uncached(CardId(i as u16)))
+            .map(|i| implemented_uncached(CardId::from_index(i)))
             .collect()
     });
     cache.get(c.idx()).copied().unwrap_or(false)

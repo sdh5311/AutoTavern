@@ -873,7 +873,7 @@ pub fn after_discover(
         }
         // Portable Factory: remember the pick (a copy of it each turn).
         "BG32_MagicItem_361" | "BG32_MagicItem_361t" => {
-            c.set_card_data(side, source, card.0 as i32);
+            c.set_card_data(side, source, card.raw() as i32);
         }
         // Galakrond: the Discovered minion replaces the chosen one in the Tavern.
         "TB_BaconShop_HP_011" => {
@@ -956,14 +956,14 @@ pub fn after_discover(
             let prev = c.card_data(side, source);
             let Some(p) = c.player(side) else { return };
             if prev > 0 {
-                let old = CardId((prev - 1) as u16);
+                let old = CardId::from_raw((prev - 1) as u32);
                 if let Some(i) = p.rewards.iter().position(|r| *r == old) {
                     p.rewards.remove(i);
                 }
             }
             p.rewards.push(card);
             c.set_card_data(side, card, data);
-            c.set_card_data(side, source, card.0 as i32 + 1);
+            c.set_card_data(side, source, card.raw() as i32 + 1);
             if let Some(f) = script(card).and_then(|s| s.on_attach) {
                 let me = Me {
                     side,
@@ -998,7 +998,7 @@ pub fn after_discover(
             if let Some(t) = target
                 && let Some(m) = c.find_any_mut(t)
             {
-                m.counter = card.0 as i32 + 1;
+                m.counter = card.raw() as i32 + 1;
             } else if let Some(m) = c.player(side).and_then(|pl| {
                 // A full hand: the Apprentice is waiting for space too.
                 pl.hand_queue
@@ -1007,7 +1007,7 @@ pub fn after_discover(
                     .filter_map(|x| x.as_minion_mut())
                     .find(|m| m.card == apprentice && m.counter == 0)
             }) {
-                m.counter = card.0 as i32 + 1;
+                m.counter = card.raw() as i32 + 1;
             }
         }
         // The Great Akazamzarak: the chosen Secret goes into play, not to hand.

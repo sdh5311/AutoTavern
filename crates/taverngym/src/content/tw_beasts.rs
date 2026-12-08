@@ -10,22 +10,30 @@ const BOAR: &str = "BG34_Giant_201";
 const FROG_SPELLS: i32 = 9;
 
 // Timewarped Nellie's Ship keeps its crew (1 Pirate, golden 2) in the minion counter: two
-// 15-bit slots holding card id + 1 (0 = empty).
+// 15-bit slots holding the card's table position + 1 (0 = empty; a Pirate has no instance
+// mark, and below position 4096 this is its stored id + 1 as in older states).
 const CREW_BITS: u32 = 15;
 const CREW_MASK: i32 = (1 << CREW_BITS) - 1;
+// These slots set the card table limit (`CardDb::from_json` rejects larger tables).
+const _: () = assert!(CREW_MASK as usize == crate::cards::CardDb::MAX_TABLE);
 
 fn crew(counter: i32) -> Vec<CardId> {
     [0, CREW_BITS]
         .into_iter()
         .map(|s| (counter >> s) & CREW_MASK)
         .filter(|v| *v != 0)
-        .map(|v| CardId((v - 1) as u16))
+        .map(|v| CardId::from_index((v - 1) as usize))
         .collect()
 }
 
 /// Put `card` in the first free crew slot (a full crew is left as it is).
 fn crew_add(counter: i32, card: CardId) -> i32 {
-    let v = card.0 as i32 + 1;
+    let v = card.idx() as i32 + 1;
+    assert!(
+        v <= CREW_MASK,
+        "card position {} does not fit a 15-bit crew slot",
+        card.idx()
+    );
     if counter & CREW_MASK == 0 {
         counter | v
     } else if (counter >> CREW_BITS) & CREW_MASK == 0 {

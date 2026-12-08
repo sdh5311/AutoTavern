@@ -839,14 +839,14 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                         && *side == me.side
                         && c.combat
                     {
-                        c.set_card_data(me.side, me.card, db().normal_of(*card).0 as i32 + 1);
+                        c.set_card_data(me.side, me.card, db().normal_of(*card).raw() as i32 + 1);
                     }
                 }),
                 listens: ev::DIED,
                 start_of_turn: Some(|c, me| {
                     let v = c.card_data(me.side, me.card);
                     if v > 0 {
-                        c.give_card(me.side, CardId((v - 1) as u16));
+                        c.give_card(me.side, CardId::from_raw((v - 1) as u32));
                     }
                 }),
                 ..E

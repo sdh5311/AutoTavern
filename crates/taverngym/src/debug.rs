@@ -81,7 +81,7 @@ fn warband_summary(board: &[Minion], lobby_races: Races, fought: bool) -> Value 
 pub fn card_json(c: CardId) -> Value {
     let d = db().get(c);
     json!({
-        "cid": c.0,
+        "cid": c.raw(),
         "id": d.id,
         "name": d.name,
         "name_zh": d.name_zh,
@@ -240,7 +240,7 @@ fn named_text(c: &Ctx, sh: &Shown) -> Option<(String, String)> {
         "BG33_890t" => {
             let (en, zh) = match sh.counter() {
                 n if n > 0 => {
-                    let spell = db().get(CardId((n - 1) as u16));
+                    let spell = db().get(CardId::from_raw((n - 1) as u32));
                     (spell.name.as_str(), spell.name_zh.as_str())
                 }
                 _ => ("nothing yet", "（尚未学会法术）"),
@@ -534,7 +534,7 @@ pub fn minion_json(m: &Minion) -> Value {
         .map(|(cost, _, _)| cost);
     json!({
         "eid": m.eid,
-        "cid": m.card.0,
+        "cid": m.card.raw(),
         "id": d.id,
         "name": d.name,
         "name_zh": d.name_zh,

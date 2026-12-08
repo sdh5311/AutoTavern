@@ -358,13 +358,14 @@ impl BatchEnv {
     }
 
     /// Replace game `i` by a saved one (`save`). The saved game must have this build's card
-    /// table and as many controlled seats as this environment.
+    /// table (or a published one it extends: `Game::normalize_loaded`) and as many
+    /// controlled seats as this environment.
     pub fn load(&mut self, i: usize, json: &str) -> Result<(), String> {
         if i >= self.episodes.len() {
             return Err(format!("game {i} out of range"));
         }
-        let e: Episode = serde_json::from_str(json).map_err(|e| e.to_string())?;
-        e.game.check_loaded()?;
+        let mut e: Episode = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        e.game.normalize_loaded()?;
         if e.finished.len() != self.controlled.len() {
             return Err(format!(
                 "saved with {} controlled seats, this environment has {}",

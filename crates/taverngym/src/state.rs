@@ -1247,10 +1247,10 @@ impl Pool {
         }
     }
     pub fn get(&self, c: CardId) -> u16 {
-        self.counts[c.0 as usize]
+        self.counts[c.idx()]
     }
     pub fn take(&mut self, c: CardId) -> bool {
-        let n = &mut self.counts[c.0 as usize];
+        let n = &mut self.counts[c.idx()];
         if *n > 0 {
             *n -= 1;
             true
@@ -1259,7 +1259,7 @@ impl Pool {
         }
     }
     pub fn put(&mut self, c: CardId, copies: u16) {
-        self.counts[c.0 as usize] += copies;
+        self.counts[c.idx()] += copies;
     }
     pub fn return_minion(&mut self, m: &Minion) {
         m.visit_pool_parts(|c, n| self.put(c, n));

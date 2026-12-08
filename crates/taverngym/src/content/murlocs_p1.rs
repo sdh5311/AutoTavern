@@ -204,7 +204,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     };
                     m.counter -= 1;
                     let mut a = c.new_minion(me.side, cid(APPRENTICE));
-                    a.counter = card.0 as i32 + 1; // taught spell
+                    a.counter = card.raw() as i32 + 1; // taught spell
                     c.add_to_hand(me.side, Item::Minion(a));
                 }),
                 listens: ev::BOUGHT,
@@ -227,7 +227,7 @@ pub fn scripts() -> Vec<(&'static str, Script)> {
                     let Some(n) = c.minion(me.eid).map(|m| m.counter).filter(|n| *n > 0) else {
                         return;
                     };
-                    let spell = crate::cards::CardId((n - 1) as u16);
+                    let spell = crate::cards::CardId::from_raw((n - 1) as u32);
                     let sc = script(spell);
                     let spec = effect_target_spec(spell).unwrap_or(TargetSpec::None);
                     let target = if spec == TargetSpec::None {

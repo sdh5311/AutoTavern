@@ -57,28 +57,59 @@ macro_rules! cardid {
     }};
 }
 
-/// Dense index into the card database.
+/// Dense index into the card database, with an optional instance mark.
+///
+/// The stored number is `(base & 0x0fff) | (mark << 12) | ((base >> 12) << 16)`: the table
+/// position `base` (the low twelve bits, then the rest above bit 16) around a four-bit
+/// instance mark at bits 12-15. A card below position 4096 keeps the number it had when
+/// `CardId` was sixteen bits, marks included, so saved states read unchanged. Make ids
+/// with `from_index` (a table position) or `from_raw` (a stored number).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, Default)]
-pub struct CardId(pub u16);
+pub struct CardId(pub u32);
 
 impl CardId {
     /// Marks a second instance of a card that keeps its own state: Souvenir Stand's copy of
     /// a trinket the player already owns. It has the same card data and script (`db().get`
     /// and `script` ignore the mark) but is a different key for per-card counters.
-    pub const COPY: u16 = 0x8000;
-    /// The table has fewer than 4096 definitions. Four high bits distinguish up to
-    /// sixteen owned instances (Eclipse, Souvenir Stand, Cubes), without changing
-    /// the historic first-copy bit or any unmarked card index.
-    pub const INSTANCE_MASK: u16 = 0xf000;
-    pub const BASE_MASK: u16 = !Self::INSTANCE_MASK;
+    pub const COPY: u32 = 0x8000;
+    /// Four bits distinguish up to sixteen owned instances (Eclipse, Souvenir Stand, Cubes),
+    /// without changing the historic first-copy bit or any unmarked card index.
+    pub const INSTANCE_MASK: u32 = 0xf000;
+    pub const BASE_MASK: u32 = !Self::INSTANCE_MASK;
     pub const INSTANCES: u16 = 16;
+    /// The largest card table: positions fit in sixteen bits.
+    pub const MAX_CARDS: usize = 1 << 16;
+    const MARK_SHIFT: u32 = 12;
+    const LOW_MASK: u32 = (1 << Self::MARK_SHIFT) - 1;
+    const HIGH_SHIFT: u32 = 16;
+    /// The unmarked id of table position `i`.
+    #[inline]
+    pub fn from_index(i: usize) -> CardId {
+        assert!(
+            i < Self::MAX_CARDS,
+            "card position {i} exceeds the CardId limit of {} cards",
+            Self::MAX_CARDS
+        );
+        let i = i as u32;
+        CardId((i & Self::LOW_MASK) | ((i >> Self::MARK_SHIFT) << Self::HIGH_SHIFT))
+    }
+    /// The id a stored number (`raw`) stands for.
+    #[inline]
+    pub fn from_raw(n: u32) -> CardId {
+        CardId(n)
+    }
+    /// The stored number: what saved states, counters and keys hold.
+    #[inline]
+    pub fn raw(self) -> u32 {
+        self.0
+    }
     pub fn instance(self, ordinal: u16) -> CardId {
         assert!(ordinal < Self::INSTANCES);
-        let mark = (ordinal >> 1) | ((ordinal & 1) << 3);
-        CardId(self.base().0 | (mark << 12))
+        let mark = u32::from((ordinal >> 1) | ((ordinal & 1) << 3));
+        CardId(self.base().0 | (mark << Self::MARK_SHIFT))
     }
     pub fn instance_ordinal(self) -> u16 {
-        let mark = self.0 >> 12;
+        let mark = ((self.0 & Self::INSTANCE_MASK) >> Self::MARK_SHIFT) as u16;
         ((mark & 7) << 1) | (mark >> 3)
     }
     pub fn copy(self) -> CardId {
@@ -91,7 +122,7 @@ impl CardId {
     /// Index into per-card tables.
     #[inline]
     pub fn idx(self) -> usize {
-        (self.0 & Self::BASE_MASK) as usize
+        ((self.0 & Self::LOW_MASK) | ((self.0 >> Self::HIGH_SHIFT) << Self::MARK_SHIFT)) as usize
     }
 }
 
@@ -284,11 +315,17 @@ pub struct CardDb {
     pub client_version: String,
     pub server_patch: String,
     /// A hash of the card ids in table order. A `CardId` is a position in this table, so a
-    /// saved game is only good for the table it was written with (`Game::check_loaded`).
+    /// saved game is only good for the table it was written with, or a published table this
+    /// one extends (`accepts_table`, `Game::normalize_loaded`).
     pub fingerprint: u64,
     cards: Vec<CardDef>,
     by_id: FxMap<String, CardId>,
 }
+
+/// Card tables that builds were released with, as (length, fingerprint). A later table that
+/// keeps one of them as its first `length` cards still reads states saved with it: the
+/// positions of those cards are unchanged (`CardDb::accepts_table`).
+pub const PUBLISHED_TABLES: &[(usize, u64)] = &[(3983, 10833040883741191591)];
 
 const CARDS_JSON: &str = include_str!("../data/cards.json");
 
@@ -296,19 +333,39 @@ static DB: OnceLock<CardDb> = OnceLock::new();
 
 /// Global card database (parsed once on first use).
 pub fn db() -> &'static CardDb {
-    DB.get_or_init(|| CardDb::parse(CARDS_JSON))
+    DB.get_or_init(|| CardDb::from_json(CARDS_JSON))
+}
+
+/// FNV-1a over card ids, each followed by a separator.
+fn fingerprint_of<'a>(ids: impl Iterator<Item = &'a str>) -> u64 {
+    let mut fingerprint = 0xcbf2_9ce4_8422_2325u64;
+    for id in ids {
+        for b in id.bytes().chain(std::iter::once(0)) {
+            fingerprint = (fingerprint ^ b as u64).wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+    fingerprint
 }
 
 impl CardDb {
-    fn parse(json: &str) -> CardDb {
+    /// The largest card table that can be played. `CardId` holds `CardId::MAX_CARDS`
+    /// positions, but Timewarped Nellie's Ship stores a crew card's position + 1 in a
+    /// 15-bit slot of the minion counter, so positions stop at 32766 (32767 cards).
+    pub const MAX_TABLE: usize = (1 << 15) - 1;
+
+    /// Parse a card table in the `data/cards.json` format (panics on a malformed table or
+    /// one larger than `CardDb::MAX_TABLE`).
+    pub fn from_json(json: &str) -> CardDb {
         let raw: RawDb = serde_json::from_str(json).expect("cards.json parses");
         assert!(
-            raw.cards.len() <= CardId::BASE_MASK as usize + 1,
-            "card table exceeds the reviewed CardId instance layout"
+            raw.cards.len() <= Self::MAX_TABLE,
+            "card table has {} cards; the limit is {} (crew slots hold 15 bits)",
+            raw.cards.len(),
+            Self::MAX_TABLE
         );
         let mut by_id = FxMap::with_capacity_and_hasher(raw.cards.len(), Default::default());
         for (i, c) in raw.cards.iter().enumerate() {
-            by_id.insert(c.id.clone(), CardId(i as u16));
+            by_id.insert(c.id.clone(), CardId::from_index(i));
         }
         let lookup = |s: &str| {
             if s.is_empty() {
@@ -340,7 +397,7 @@ impl CardDb {
                     assoc = assoc.union(Races::from_name(r));
                 }
                 CardDef {
-                    cid: CardId(i as u16),
+                    cid: CardId::from_index(i),
                     id: c.id.clone(),
                     dbf: c.dbf,
                     kind: CardKind::parse(&c.kind),
@@ -390,13 +447,7 @@ impl CardDb {
                 }
             })
             .collect();
-        // FNV-1a over the ids, each followed by a separator.
-        let mut fingerprint = 0xcbf2_9ce4_8422_2325u64;
-        for c in &raw.cards {
-            for b in c.id.bytes().chain(std::iter::once(0)) {
-                fingerprint = (fingerprint ^ b as u64).wrapping_mul(0x0100_0000_01b3);
-            }
-        }
+        let fingerprint = fingerprint_of(raw.cards.iter().map(|c| c.id.as_str()));
         CardDb {
             client_version: raw.meta.client_version,
             server_patch: raw.meta.server_patch,
@@ -404,6 +455,25 @@ impl CardDb {
             cards,
             by_id,
         }
+    }
+
+    /// The fingerprint of this table's first `len` cards (None if the table is shorter).
+    pub fn prefix_fingerprint(&self, len: usize) -> Option<u64> {
+        let cards = self.cards.get(..len)?;
+        Some(fingerprint_of(cards.iter().map(|c| c.id.as_str())))
+    }
+
+    /// Whether a state saved with the table `card_table` (a fingerprint) reads with this
+    /// table, and how many cards that table had: this table itself, or a published table
+    /// (`PUBLISHED_TABLES`) that is the start of this one. None = another table.
+    pub fn accepts_table(&self, card_table: u64) -> Option<usize> {
+        if card_table == self.fingerprint {
+            return Some(self.len());
+        }
+        PUBLISHED_TABLES
+            .iter()
+            .find(|&&(len, fp)| fp == card_table && self.prefix_fingerprint(len) == Some(fp))
+            .map(|&(len, _)| len)
     }
 
     pub fn len(&self) -> usize {
