@@ -879,9 +879,9 @@ fn electrode_weights_remaining_copies_and_respects_bobbleheads_floor_and_price()
         // Controlled 1:9 remaining supply; the 200 ineligible Tier-1 copies must not enter
         // the sample. This fixture checks the offer, not the game's total pool balance.
         g.universe = vec![a, b, low];
-        g.pool.counts[a.0 as usize] = 1;
-        g.pool.counts[b.0 as usize] = 9;
-        g.pool.counts[low.0 as usize] = 200;
+        g.pool.counts[a.idx()] = 1;
+        g.pool.counts[b.idx()] = 9;
+        g.pool.counts[low.idx()] = 200;
         g.with_recruit(0, |c| c.run_player_hook(0, |s| s.on_fill_shop, "fill shop"));
         assert_eq!(g.players[0].shop.len(), 1);
         let card = g.players[0].shop[0].item.card();

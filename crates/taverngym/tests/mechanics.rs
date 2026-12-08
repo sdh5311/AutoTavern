@@ -6924,10 +6924,10 @@ fn observation_shows_pending_source_quests_and_tavern_flags() {
     });
     let o = observe(&g, 0);
     let c0 = 1 + N_POWERS;
-    assert_eq!(o.cards[c0], deity.0 as i32 + 1);
-    assert_eq!(o.cards[c0 + 1], source.0 as i32 + 1);
-    assert_eq!(o.cards[c0 + 2], quest.0 as i32 + 1);
-    assert_eq!(o.cards[c0 + 3], reward.0 as i32 + 1);
+    assert_eq!(o.cards[c0], deity.idx() as i32 + 1);
+    assert_eq!(o.cards[c0 + 1], source.idx() as i32 + 1);
+    assert_eq!(o.cards[c0 + 2], quest.idx() as i32 + 1);
+    assert_eq!(o.cards[c0 + 3], reward.idx() as i32 + 1);
     assert_eq!(&o.floats[GLOBAL_F..GLOBAL_F + 2], &[1.0, 0.5]);
 }
 
@@ -13070,10 +13070,10 @@ fn trinket_glass_of_perspective_draws_minions_by_copies_left() {
     let mut rares = 0;
     for _ in 0..200 {
         for x in &co {
-            g.pool.counts[x.0 as usize] = 0;
+            g.pool.counts[x.idx()] = 0;
         }
-        g.pool.counts[rare.0 as usize] = 1;
-        g.pool.counts[common.0 as usize] = 13;
+        g.pool.counts[rare.idx()] = 1;
+        g.pool.counts[common.idx()] = 13;
         g.players[0].hand.clear();
         g.with_recruit(0, |c| {
             let me = taverngym::script::Me {
@@ -13281,9 +13281,9 @@ fn trinket_innkeepers_hearth_discovers_from_the_pool() {
         .filter(|x| db().get(*x).tier == 6)
         .collect();
     for x in &six {
-        g.pool.counts[x.0 as usize] = 0;
+        g.pool.counts[x.idx()] = 0;
     }
-    g.pool.counts[six[0].0 as usize] = 1;
+    g.pool.counts[six[0].idx()] = 1;
     buy_trinket(&mut g, 0, "BG32_MagicItem_362t");
     let offers: Vec<Vec<(CardId, i32, i32)>> = g.players[0]
         .pending
