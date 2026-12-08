@@ -1,0 +1,29 @@
+{
+  "rules": [
+    {
+      "name": "engine",
+      "paths": ["crates/", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "tools/", "python/", "tests/", "tavernbench/", "pyproject.toml"],
+      "fast": [
+        "PATH=\"$HOME/.cargo/bin:$PATH\" cargo fmt --all -- --check",
+        "PATH=\"$HOME/.cargo/bin:$PATH\" cargo clippy --release --all-targets -q -- -D warnings",
+        "PATH=\"$HOME/.cargo/bin:$PATH\" cargo test --release -q"
+      ],
+      "full": [
+        "PATH=\"$HOME/.cargo/bin:$PATH\" C:/workspace/hs_bg/.venv/Scripts/python.exe -m pip install -e . --no-deps -q",
+        "PYTHONIOENCODING=utf-8 C:/workspace/hs_bg/.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider"
+      ],
+      "env": [],
+      "cache": false
+    }
+  ],
+  "ignore_paths": ["docs/", "*.md"],
+  "protected_paths": [],
+  "subagent_readonly_paths": [],
+  "test_paths": ["crates/taverngym/tests/", "tests/"],
+  "specs_dir": null,
+  "status_doc": null,
+  "evidence_dir": null,
+  "guides": [],
+  "codex": {"enabled": false},
+  "secret_scan": {}
+}
