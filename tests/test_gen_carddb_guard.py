@@ -13,6 +13,7 @@
 
 import copy
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -110,6 +111,49 @@ def test_check_refuses_a_table_with_port_meta_even_when_identical(gen, monkeypat
     # 쓰기도 같은 파일에서 거부한다(내용이 같아 바이트로는 구별되지 않으므로 코드로 본다).
     code, msg = run_main(gen, monkeypatch, capsys, "--bundle", str(gen.BUNDLE))
     assert failed(code), msg
+
+
+def meta_line(meta):
+    """생성기 형식의 첫 줄(meta)."""
+    return '{"meta":' + json.dumps(meta, ensure_ascii=False) + ',"cards":['
+
+
+BROKEN_TABLES = {
+    # 머지 충돌 표식: 첫 줄 meta는 온전하지만 파일 전체는 JSON이 아니다(리뷰 재현).
+    "conflict": lambda first: (first + "\n<<<<<<< HEAD\n" + '{"id":"TST_001","dbf":1},\n=======\n'
+                               + '{"id":"TST_009","dbf":9},\n>>>>>>> other\n]}\n'),
+    # 일부만 쓰인 파일: meta 줄과 카드 한 줄 중간에서 끊김.
+    "truncated": lambda first: first + '\n{"id":"TST_001","dbf":1,"kind":"min',
+}
+
+
+@pytest.mark.parametrize("broken", sorted(BROKEN_TABLES))
+@pytest.mark.parametrize("mode", [[], ["--check"]])
+def test_unparsable_table_with_meta_line_guard_is_refused(gen, monkeypatch, capsys, broken, mode):
+    """D-32 지적 8: 파일 전체를 JSON으로 읽지 못해도(충돌 표식, 일부만 쓰인 파일) 첫 줄 meta에 `port`가 있으면
+    쓰기·--check 모두 0 아닌 코드, 이유에 port를 말하고, 파일 바이트는 그대로다.
+    막지 않으면 쓰기는 생성기 출력으로 덮어쓰고(바이트가 바뀜), --check는 'stale'로 실패한다(이유가 port가 아님)."""
+    data = BROKEN_TABLES[broken](meta_line(dict(META, count=4293, port=PORT))).encode("utf-8")
+    gen.OUT.write_bytes(data)
+    code, msg = run_main(gen, monkeypatch, capsys, *mode, "--bundle", str(gen.BUNDLE))
+    assert failed(code), msg
+    assert "port" in msg and "stale" not in msg, msg
+    assert gen.OUT.read_bytes() == data
+
+
+@pytest.mark.parametrize("mode", [[], ["--check"]])
+def test_conflict_marker_before_meta_lines_guard_is_refused(gen, monkeypatch, capsys, mode):
+    """D-32 지적 8(PM 보완): 머지 충돌로 meta 줄이 밀려 첫 줄이 `<<<<<<< HEAD`이고, 다음에 port가 있는 meta,
+    `=======`, port 없는 meta, `>>>>>>> x`가 오는 파일. 앞부분의 `{"meta":` 줄 중 하나라도 port가 있으면
+    쓰기·--check 모두 0 아닌 코드, 이유에 port를 말하고, 파일 바이트는 그대로다(첫 줄만 보는 구현은 놓친다)."""
+    lines = ["<<<<<<< HEAD", meta_line(dict(META, count=4293, port=PORT)), "=======",
+             meta_line(dict(META, count=3983)), ">>>>>>> x", '{"id":"TST_001","dbf":1}', "]}", ""]
+    data = "\n".join(lines).encode("utf-8")
+    gen.OUT.write_bytes(data)
+    code, msg = run_main(gen, monkeypatch, capsys, *mode, "--bundle", str(gen.BUNDLE))
+    assert failed(code), msg
+    assert "port" in msg and "stale" not in msg, msg
+    assert gen.OUT.read_bytes() == data
 
 
 @pytest.mark.parametrize("mode", [[], ["--check"]])
