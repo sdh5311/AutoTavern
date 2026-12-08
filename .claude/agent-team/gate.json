@@ -9,7 +9,7 @@
         "PATH=\"$HOME/.cargo/bin:$PATH\" cargo test --release -q"
       ],
       "full": [
-        "PATH=\"$HOME/.cargo/bin:$PATH\" C:/workspace/hs_bg/.venv/Scripts/python.exe -m pip install -e . --no-deps -q",
+        "PATH=\"/c/workspace/hs_bg/.venv/Scripts:$HOME/.cargo/bin:$PATH\" C:/workspace/hs_bg/.venv/Scripts/python.exe -m pip install -e . --no-deps --no-build-isolation -q",
         "PYTHONUTF8=1 PYTHONIOENCODING=utf-8 C:/workspace/hs_bg/.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider"
       ],
       "env": [],
