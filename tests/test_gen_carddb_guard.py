@@ -157,6 +157,22 @@ def test_conflict_marker_before_meta_lines_guard_is_refused(gen, monkeypatch, ca
 
 
 @pytest.mark.parametrize("mode", [[], ["--check"]])
+def test_reindented_committed_table_is_refused(gen, monkeypatch, capsys, mode):
+    """D-32 지적 8(리뷰 재현): 실제 커밋된 cards.json(meta.port 있음)을 `json.dumps(indent=1)`로 다시 쓴 파일.
+    `{"meta":`로 시작하는 줄이 없어(첫 줄은 `{`) meta 줄만 보는 구현은 놓친다. 파일 전체는 JSON으로 읽히므로
+    meta.port를 보고 쓰기·--check 모두 0 아닌 코드, 이유에 port를 말하고, 파일 바이트는 그대로다."""
+    table = json.loads(REAL_OUT.read_text(encoding="utf-8"))
+    assert "port" in table["meta"], "커밋된 표 meta에 port가 없다"
+    data = json.dumps(table, indent=1, ensure_ascii=False).encode("utf-8")
+    assert not any(ln.startswith(b'{"meta":') for ln in data.split(b"\n"))
+    gen.OUT.write_bytes(data)
+    code, msg = run_main(gen, monkeypatch, capsys, *mode, "--bundle", str(gen.BUNDLE))
+    assert failed(code), msg[-2000:]
+    assert "port" in msg and "stale" not in msg, msg[-2000:]
+    assert gen.OUT.read_bytes() == data
+
+
+@pytest.mark.parametrize("mode", [[], ["--check"]])
 def test_the_committed_table_is_guarded(mode, tmp_path):
     """실제 커밋된 cards.json(1b 반영본, meta.port 있음): 두 모드 모두 0 아닌 코드, 이유에 port, 바이트 그대로.
     번들은 빈 폴더라 막지 않아도 쓰지는 못하지만, 그때의 이유는 번들 없음이라 port를 말하지 않는다."""
