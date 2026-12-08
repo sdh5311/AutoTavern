@@ -10,7 +10,7 @@
       ],
       "full": [
         "PATH=\"$HOME/.cargo/bin:$PATH\" C:/workspace/hs_bg/.venv/Scripts/python.exe -m pip install -e . --no-deps -q",
-        "PYTHONIOENCODING=utf-8 C:/workspace/hs_bg/.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider"
+        "PYTHONUTF8=1 PYTHONIOENCODING=utf-8 C:/workspace/hs_bg/.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider"
       ],
       "env": [],
       "cache": false
