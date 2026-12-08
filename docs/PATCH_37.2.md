@@ -62,7 +62,7 @@ regenerating from the content pack would drop the 37.2 cards.
 
 | Change | Count | Unit |
 |---|---|---|
-| Engine-read field changes of existing cards (stats, tiers, text, keywords, ...) | 519 fields | 3 (values and texts of existing scripts) |
+| Engine-read field changes of existing cards (stats, tiers, text, keywords, ...) | 499 fields (200 cards) | 3 (values and texts of existing scripts) |
 | Pool membership changes (structure rules + corrections, 37.2 ban list) | 462 members | 2 (rule settings, ban list) |
 | New keywords `KEYWORD_RESILIENT` (10 cards) and `BACON_MISSION` (24 cards) | — | 4 (new mechanics, `Kw` support) |
 | Removed cards | 0 | — |
@@ -70,6 +70,20 @@ regenerating from the content pack would drop the 37.2 cards.
 The new keyword names are already in the `keywords` field of the appended cards; the engine
 has no `Kw` bit for them yet and ignores them. The per-card list of deferred field and pool
 changes is in the hs_bg report.
+
+The converter review round changed the rules below and the report (rules in hs_bg
+`port/RULES.md`). Deferred field changes went from 519 to 499; the appended card lines did not
+change, only `meta.port.deferred.fields`.
+
+- `tw_types`, `tw_weight` and `tw_min_minions` are compared only when the card enters the
+  `timewarp` pool by the structure rules in either build; a build where it is not a member
+  uses the values its tags give. A card that only enters or leaves the pool is a pool change,
+  not a `tw_*` change.
+- Trinket `assoc` keeps the trinket's own races and drops only `ABERRATION` (the engine reads
+  only `assoc` when it offers trinkets).
+- The report lists two more groups: cards whose structure-rule pools changed while the final
+  pools (after corrections) did not, and cards whose `@` variant split differs between enUS
+  and zhCN.
 
 ## Published tables
 
