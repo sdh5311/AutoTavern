@@ -295,13 +295,26 @@ def _line_port(line):
     return "unreadable" if '"port"' in line else None
 
 
+def _whole_port(path):
+    """meta.port of the card table at `path` read as one JSON document (any layout, e.g. a table
+    rewritten by `json.dumps(indent=1)`), or None when the file is not valid JSON or has no port."""
+    try:
+        table = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    meta = table.get("meta") if isinstance(table, dict) else None
+    return meta.get("port") if isinstance(meta, dict) else None
+
+
 def port_meta(path):
-    """meta.port of the card table at `path`, judged from the meta lines (lines starting with
+    """meta.port of the card table at `path`, judged first from the meta lines (lines starting with
     `{"meta":`) in its first 64 KiB, so a table that is not valid JSON as a whole is still guarded:
     a merge conflict in the meta line puts `<<<<<<<` first and two meta lines after it, a partly
     written file may stop inside the meta line. The first meta line with a `port` wins; a first
-    line that is no meta line but mentions "port" also counts ("unreadable"). None when the file is
-    missing or no meta line has a `port`."""
+    line that is no meta line but mentions "port" also counts ("unreadable"). When no meta line
+    gives a port, the whole file is read as JSON, so a valid table in another layout (e.g.
+    `json.dumps(indent=1)`) is guarded too. None when the file is missing or neither way finds a
+    `port`."""
     try:
         with path.open("rb") as f:
             head = f.read(HEAD_BYTES).decode("utf-8", "replace")
@@ -317,7 +330,7 @@ def port_meta(path):
     first = lines[0]
     if not first.lstrip("﻿ \t").startswith(META_HEAD) and '"port"' in first:
         return "unreadable"
-    return None
+    return _whole_port(path)
 
 
 def main():
