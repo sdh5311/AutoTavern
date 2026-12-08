@@ -10,6 +10,9 @@ current views -- never from the raw catalogue alone.
 
 The resource bundle (a content pack compiled from the 253216 client data) is not distributed
 with this repository; to regenerate, point `--bundle DIR` or `TAVERNGYM_BUNDLE` at a copy.
+
+If the output file's meta has a `port` key, the table was extended by the hs_bg port converter
+(docs/PATCH_37.2.md); both modes then refuse with a non-zero exit before reading the bundle.
 """
 
 import json
@@ -276,8 +279,24 @@ def finish(db):
     return db
 
 
+def port_meta(path):
+    """meta.port of the card table at `path`, or None when the file is missing, unreadable as a
+    table, or was not written by the hs_bg port converter."""
+    try:
+        meta = json.loads(path.read_text(encoding="utf-8")).get("meta") or {}
+    except (OSError, ValueError, AttributeError):
+        return None
+    return meta.get("port") if isinstance(meta, dict) else None
+
+
 def main():
     global BUNDLE
+    port = port_meta(OUT)
+    if port is not None:
+        port_build = port.get("build", "?") if isinstance(port, dict) else "?"
+        sys.exit(f"{OUT} was extended by the hs_bg port converter (meta.port, build {port_build}); "
+                 "regenerating it with gen_carddb.py would drop the 37.2 cards, so it is not "
+                 "written or checked (see docs/PATCH_37.2.md)")
     if "--bundle" in sys.argv:
         BUNDLE = Path(sys.argv[sys.argv.index("--bundle") + 1])
     if not (BUNDLE / "data" / "catalogue.jsonl").is_file():
